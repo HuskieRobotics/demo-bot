@@ -1,9 +1,86 @@
 package frc.robot.subsystems.arm;
-import static frc.robot.subsystems.arm.ArmConstants.*;
+import static frc.robot.subsystems.arm.ArmConstants.COMPLIANT_LEFT_KD;
+import static frc.robot.subsystems.arm.ArmConstants.COMPLIANT_LEFT_KI;
+import static frc.robot.subsystems.arm.ArmConstants.COMPLIANT_LEFT_KP;
+import static frc.robot.subsystems.arm.ArmConstants.COMPLIANT_LEFT_KS;
+import static frc.robot.subsystems.arm.ArmConstants.COMPLIANT_LEFT_KV;
+import static frc.robot.subsystems.arm.ArmConstants.COMPLIANT_LEFT_MOTOR_ID;
+import static frc.robot.subsystems.arm.ArmConstants.COMPLIANT_RIGHT_KD;
+import static frc.robot.subsystems.arm.ArmConstants.COMPLIANT_RIGHT_KI;
+import static frc.robot.subsystems.arm.ArmConstants.COMPLIANT_RIGHT_KP;
+import static frc.robot.subsystems.arm.ArmConstants.COMPLIANT_RIGHT_KS;
+import static frc.robot.subsystems.arm.ArmConstants.COMPLIANT_RIGHT_KV;
+import static frc.robot.subsystems.arm.ArmConstants.COMPLIANT_RIGHT_MOTOR_ID;
+import static frc.robot.subsystems.arm.ArmConstants.PIVOT_KA;
+import static frc.robot.subsystems.arm.ArmConstants.PIVOT_KA_EXPO;
+import static frc.robot.subsystems.arm.ArmConstants.PIVOT_KD;
+import static frc.robot.subsystems.arm.ArmConstants.PIVOT_KG;
+import static frc.robot.subsystems.arm.ArmConstants.PIVOT_KI;
+import static frc.robot.subsystems.arm.ArmConstants.PIVOT_KP;
+import static frc.robot.subsystems.arm.ArmConstants.PIVOT_KS;
+import static frc.robot.subsystems.arm.ArmConstants.PIVOT_KV_EXPO;
+import static frc.robot.subsystems.arm.ArmConstants.PIVOT_MOTOR_ID;
+import static frc.robot.subsystems.arm.ArmConstants.ROLLER_KD;
+import static frc.robot.subsystems.arm.ArmConstants.ROLLER_KI;
+import static frc.robot.subsystems.arm.ArmConstants.ROLLER_KP;
+import static frc.robot.subsystems.arm.ArmConstants.ROLLER_KS;
+import static frc.robot.subsystems.arm.ArmConstants.ROLLER_KV;
+import static frc.robot.subsystems.arm.ArmConstants.ROLLER_MOTOR_ID;
+import static frc.robot.subsystems.arm.ArmConstants.WRIST_KD;
+import static frc.robot.subsystems.arm.ArmConstants.WRIST_KG;
+import static frc.robot.subsystems.arm.ArmConstants.WRIST_KI;
+import static frc.robot.subsystems.arm.ArmConstants.WRIST_KP;
+import static frc.robot.subsystems.arm.ArmConstants.WRIST_KS;
+import static frc.robot.subsystems.arm.ArmConstants.WRIST_MOTOR_ID;
 
+import com.ctre.phoenix6.StatusSignal;
+import com.ctre.phoenix6.controls.PositionVoltage;
+import com.ctre.phoenix6.controls.TorqueCurrentFOC;
+import com.ctre.phoenix6.controls.VelocityTorqueCurrentFOC;
+import com.ctre.phoenix6.controls.VoltageOut;
+import com.ctre.phoenix6.hardware.TalonFX;
+
+import edu.wpi.first.units.measure.Angle;
+import edu.wpi.first.units.measure.AngularVelocity;
+import edu.wpi.first.units.measure.Current;
+import edu.wpi.first.units.measure.Temperature;
+import edu.wpi.first.units.measure.Voltage;
+import edu.wpi.first.wpilibj.Alert;
+import edu.wpi.first.wpilibj.Alert.AlertType;
+import frc.lib.team3061.RobotConfig;
 import frc.lib.team6328.util.LoggedTunableNumber;
 
 public class ArmIOTalonFX implements ArmIO {
+    private TalonFX compliantLeft;
+    private TalonFX compliantRight;
+    private TalonFX roller;
+    private TalonFX wrist;
+    private TalonFX pivot;
+
+    private VoltageOut wristVoltageRequest;
+    private VoltageOut pivotVoltageRequest;
+
+    private PositionVoltage wristPositionRequest;
+    private PositionVoltage pivotPositionRequest;
+
+    private TorqueCurrentFOC compliantLeftCurrentRequest;
+    private TorqueCurrentFOC compliantRightCurrentRequest;
+    private TorqueCurrentFOC rollerCurrentRequest;
+
+    private VelocityTorqueCurrentFOC compliantLeftVelocityRequest;
+    private VelocityTorqueCurrentFOC compliantRightVelocityRequest;
+    private VelocityTorqueCurrentFOC rollerVelocityRequest;
+
+    private Alert compliantLeftConfigAlert =
+        new Alert("Failed to apply configuration for manipulator.", AlertType.kError);
+    private Alert compliantRightConfigAlert =
+        new Alert("Failed to apply configuration for manipulator.", AlertType.kError);
+    private Alert rollerConfigAlert =
+        new Alert("Failed to apply configuration for manipulator.", AlertType.kError);
+    private Alert wristConfigAlert =
+        new Alert("Failed to apply configuration for manipulator.", AlertType.kError);
+    private Alert pivotLeftConfigAlert =
+        new Alert("Failed to apply configuration for manipulator.", AlertType.kError);
 
     // tunables
     private final LoggedTunableNumber compliantLeftkP =
@@ -66,4 +143,77 @@ public class ArmIOTalonFX implements ArmIO {
         new LoggedTunableNumber("Arm/Pivot/kG", PIVOT_KV_EXPO);
     private final LoggedTunableNumber pivotKaExpo =
         new LoggedTunableNumber("Arm/Pivot/kG", PIVOT_KA_EXPO);
+
+    private StatusSignal<AngularVelocity> compliantMotorLeftVelocity;
+    private StatusSignal<AngularVelocity> compliantMotorRightVelocity;
+    private StatusSignal<AngularVelocity> rollerMotorVelocity;
+
+    private StatusSignal<Current> compliantMotorLeftStatorCurrent;
+    private StatusSignal<Current> compliantMotorRightStatorCurrent;
+    private StatusSignal<Current> rollerMotorStatorCurrent;
+
+    private StatusSignal<Temperature> compliantMotorLeftTemp;
+    private StatusSignal<Temperature> compliantMotorRightTemp;
+    private StatusSignal<Temperature> rollerMotorTemp;
+    private StatusSignal<Temperature> wristMotorTemp;
+    private StatusSignal<Temperature> pivotMotorTemp;
+
+    private StatusSignal<Current> compliantMotorLeftSupplyCurrent;
+    private StatusSignal<Current> compliantMotorRightSupplyCurrent;
+    private StatusSignal<Current> rollerMotorSupplyCurrent;
+
+    private StatusSignal<Voltage> wristMotorVoltage;
+    private StatusSignal<Voltage> pivotMotorVoltage;
+
+    private StatusSignal<Angle> pivotMotorAngle;
+    private StatusSignal<Angle> wristMotorAngle;
+
+
+public ArmIOTalonFX() {
+    compliantLeft = new TalonFX(COMPLIANT_LEFT_MOTOR_ID, RobotConfig.getInstance().getCANBus());
+    compliantRight = new TalonFX(COMPLIANT_RIGHT_MOTOR_ID, RobotConfig.getInstance().getCANBus());
+    roller = new TalonFX(ROLLER_MOTOR_ID, RobotConfig.getInstance().getCANBus());
+    wrist = new TalonFX(WRIST_MOTOR_ID, RobotConfig.getInstance().getCANBus());
+    pivot = new TalonFX(PIVOT_MOTOR_ID, RobotConfig.getInstance().getCANBus());
+
+    wristVoltageRequest = new VoltageOut(0.0);
+    pivotVoltageRequest = new VoltageOut(0.0);
+
+    wristPositionRequest = new PositionVoltage(0.0);
+    pivotPositionRequest = new PositionVoltage(0.0);
+
+
+    compliantLeftCurrentRequest = new TorqueCurrentFOC(0.0);
+    compliantRightCurrentRequest = new TorqueCurrentFOC(0.0);
+    rollerCurrentRequest = new TorqueCurrentFOC(0.0);
+
+    compliantLeftVelocityRequest = new VelocityTorqueCurrentFOC(0.0);
+    compliantRightVelocityRequest = new VelocityTorqueCurrentFOC(0.0);
+    rollerVelocityRequest = new VelocityTorqueCurrentFOC(0.0);
+
+
+    funnelMotorVelocity = funnelMotor.getVelocity();
+    indexerMotorVelocity = indexerMotor.getVelocity();
+
+    funnelMotorVoltage = funnelMotor.getMotorVoltage();
+    indexerMotorVoltage = indexerMotor.getMotorVoltage();
+    pivotMotorVoltage = pivotMotor.getMotorVoltage();
+
+    funnelMotorSupplyCurrent = funnelMotor.getSupplyCurrent();
+    indexerMotorSupplyCurrent = indexerMotor.getSupplyCurrent();
+    pivotMotorSupplyCurrent = pivotMotor.getSupplyCurrent();
+
+    funnelMotorTemp = funnelMotor.getDeviceTemp();
+    indexerMotorTemp = indexerMotor.getDeviceTemp();
+    pivotMotorTemp = pivotMotor.getDeviceTemp();
+
+    funnelMotorStatorCurrent = funnelMotor.getStatorCurrent();
+    indexerMotorStatorCurrent = indexerMotor.getStatorCurrent();
+    pivotMotorStatorCurrent = pivotMotor.getStatorCurrent();
+
+    indexerPositionRotations = indexerMotor.getPosition();
+
+    pivotMotorAngle = pivotMotor.getPosition();
+
+}
 }

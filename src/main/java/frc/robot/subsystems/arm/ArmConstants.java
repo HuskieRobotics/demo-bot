@@ -9,6 +9,14 @@ public class ArmConstants {
 
     public static final String SUBSYSTEM_NAME = "Arm";
 
+    // FIXME: need to fill out can id's
+    public static int COMPLIANT_LEFT_MOTOR_ID = 0;
+    public static int COMPLIANT_RIGHT_MOTOR_ID = 0;
+    public static int ROLLER_MOTOR_ID = 0;
+    public static int WRIST_MOTOR_ID = 0;
+    public static int PIVOT_MOTOR_ID = 0;
+    
+
     public static final double COMPLIANT_LEFT_KP = 0.0;
     public static final double COMPLIANT_LEFT_KI = 0.0;
     public static final double COMPLIANT_LEFT_KD = 0.0;
