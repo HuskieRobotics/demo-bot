@@ -23,47 +23,103 @@ public class Arm extends SubsystemBase {
   // all subsystems receive a reference to their IO implementation when constructed
   private ArmIO io;
 
+  // FIXME: add the instance variables
+
   private final ArmIOInputsAutoLogged armInputs = new ArmIOInputsAutoLogged();
+  // these errors will be resolved when we build the robot object
 
 
  // Testable Properties
   private final LoggedTunableNumber testingMode = new LoggedTunableNumber("Arm/TestingMode", 0);
   private final LoggedTunableNumber compliantMotorLeftVelocity =
-      new LoggedTunableNumber("Arm/compliantMotorLeftVelocity", 0.0); //FIXME: What do we set the initial value to?
+      new LoggedTunableNumber("Arm/compliantMotorLeftVelocity", 0.0); 
   private final LoggedTunableNumber compliantMotorLeftCurrent =
-      new LoggedTunableNumber("Arm/compliantMotorLeftCurrent", Units.rotationsToDegrees(0.0)); //FIXME: is there a diff between current and velocity when setting the initial value?
+      new LoggedTunableNumber("Arm/compliantMotorLeftCurrent", 0.0); 
   private final LoggedTunableNumber compliantMotorRightVelocity =
-      new LoggedTunableNumber("Arm/compliantMotorRightVelocity", Units.rotationsToDegrees(0.0));  
+      new LoggedTunableNumber("Arm/compliantMotorRightVelocity", 0.0);  
   private final LoggedTunableNumber compliantMotorRightCurrent =
-      new LoggedTunableNumber("Arm/compliantMotorRightCurrent", Units.rotationsToDegrees(0.0));
+      new LoggedTunableNumber("Arm/compliantMotorRightCurrent", 0.0);
   private final LoggedTunableNumber rollerMotorVelocity =
-      new LoggedTunableNumber("Arm/rollerMotorVelocity", Units.rotationsToDegrees(0.0));
+      new LoggedTunableNumber("Arm/rollerMotorVelocity", 0.0);
   private final LoggedTunableNumber rollerMotorCurrent =
-      new LoggedTunableNumber("Arm/rollerMotorCurrent", Units.rotationsToDegrees(0.0));
-
+      new LoggedTunableNumber("Arm/rollerMotorCurrent", 0.0);
 
   private final Debouncer atSetpointDebouncer = new Debouncer(0.1);
+  
+  // add debouncers/current spike detectors when we need them - otherwise not decided
 
   // The SysId routine is used to characterize the mechanism. The ramp rate and step voltage
   // specified in the configuration often needs to be adjusted based on the physical mechanism
   // (e.g., an arm can only pivot so far) to ensure the mechanism can be characterized within
   // its range of motion.
-  private final SysIdRoutine sysIdRoutine =
+  private final SysIdRoutine compliantLeftIdRoutine =
       new SysIdRoutine(
           new SysIdRoutine.Config(
-              Volts.of(0.5).per(Second), // override default ramp rate (1 V/s)
-              Volts.of(2.0), // override default step voltage (7 V)
+              Volts.of(0.5).per(Second), // FIXME: determine the ramp rate, answer the question on how we want to configure the motor
+              Volts.of(2.0),   
               null, // use default timeout (10 s)
+              // Log the state with SignalLogger class
+              state -> SignalLogger.writeStrin-*g("SysId_State", state.toString())),
+          new SysIdRoutine.Mechanism(
+              output -> io.setCompliantLeftVelocity(output.in(Volts)), null, this));
+
+  private final SysIdRoutine compliantRightIdRoutine =
+      new SysIdRoutine(
+          new SysIdRoutine.Config(
+              Volts.of(0.5).per(Second), // FIXME: determine the ramp rate, answer the question on how we want to configure the motor
+              Volts.of(2.0),   
+              null, // use default timeout (10 s)
+              // Log the state with SignalLogger class
               state -> SignalLogger.writeString("SysId_State", state.toString())),
           new SysIdRoutine.Mechanism(
-              output -> io.setAngleMotorVoltage(output.in(Volts)), null, this));
+              output -> io.setCompliantRightVelocity(output.in(Volts)), null, this));
+
+  private final SysIdRoutine rollerIdRoutine =
+      new SysIdRoutine(
+          new SysIdRoutine.Config(
+              Volts.of(0.5).per(Second), // FIXME: determine the ramp rate, answer the question on how we want to configure the motor
+              Volts.of(2.0),   
+              null, // use default timeout (10 s)
+              // Log the state with SignalLogger class
+              state -> SignalLogger.writeString("SysId_State", state.toString())),
+          new SysIdRoutine.Mechanism(
+              output -> io.setRollerVoltage(output.in(Volts)), null, this));
+
+  private final SysIdRoutine wristIdRoutine =
+      new SysIdRoutine(
+          new SysIdRoutine.Config(
+              Volts.of(0.5).per(Second), // FIXME: determine the ramp rate, answer the question on how we want to configure the motor
+              Volts.of(2.0),   
+              null, // use default timeout (10 s)
+              // Log the state with SignalLogger class
+              state -> SignalLogger.writeString("SysId_State", state.toString())),
+          new SysIdRoutine.Mechanism(
+              output -> io.setWristMotorVelocity(output.in(Volts)), null, this));
+  
+  private final SysIdRoutine pivotIdRoutine =
+      new SysIdRoutine(
+          new SysIdRoutine.Config(
+              Volts.of(0.5).per(Second), // FIXME: determine the ramp rate, answer the question on how we want to configure the motor
+              Volts.of(2.0),   
+              null, // use default timeout (10 s)
+              // Log the state with SignalLogger class
+              state -> SignalLogger.writeString("SysId_State", state.toString())),
+          new SysIdRoutine.Mechanism(
+              output -> io.setPivotVoltage(output.in(Volts)), null, this));
 
   public Arm(ArmIO io) {
+    if (io == null) {
+      throw new IllegalArgumentException("ArmIO cannot be null");
+    }
     this.io = io;
 
     // Register this subsystem's SysId routine with the SysIdRoutineChooser. This allows
     // the routine to be selected and executed from the dashboard.
-    SysIdRoutineChooser.getInstance().addOption("Arm Voltage", sysIdRoutine);
+    SysIdRoutineChooser.getInstance().addOption("Compliant Left Velocity", compliantLeftIdRoutine);
+    SysIdRoutineChooser.getInstance().addOption("Compliant Right Velocity", compliantRightIdRoutine);
+    SysIdRoutineChooser.getInstance().addOption("Roller Voltage", rollerIdRoutine);
+    SysIdRoutineChooser.getInstance().addOption("Wrist Velocity", wristIdRoutine);
+    SysIdRoutineChooser.getInstance().addOption("Pivot Voltage", pivotIdRoutine);
   }
 
   @Override
@@ -74,15 +130,33 @@ public class Arm extends SubsystemBase {
     // the next step is to log the inputs to the AdvantageKit logger.
     Logger.processInputs(SUBSYSTEM_NAME, inputs);
 
+    // code from 2026-shooter
+    //  if (Constants.getMode() == Constants.Mode.SIM) {
+    //   simulatedFuelCounter++;
+    //   if (simulatedFuelCounter >= 5) { // every 1/10 second (5 cycles)
+    //     fuelCount++;
+    //     simulatedFuelCounter = 0;
+    //   }
+    // }
+    // if (shooterInputs.fuelDetectorHasFuel && !previousHasFuel) {
+    //   fuelCount++;
+    // }
+    // previousHasFuel = shooterInputs.fuelDetectorHasFuel;
+    // fuelDetectedDebouncer.calculate(shooterInputs.fuelDetectorHasFuel);
+
     // If the testing mode is enabled, set either the pivot angle (if not zero) or apply the
-    // specified voltage (if not zero).
+    // specified voltage (if not zero).\
+    
+
+
     if (testingMode.get() == 1) {
-      if (pivotAngleDegrees.get() != 0) {
-        io.setAngleRotations(Units.degreesToRotations(pivotAngleDegrees.get()));
-      } else if (angleManualControlVoltage.get() != 0) {
-        io.setAngleMotorVoltage(angleManualControlVoltage.get());
+      // Compliant Left 
+      // FIXME: add for the four other motors
+      if (compliantMotorLeftVelocity.get() != 0) { // FIXME: are we checking for a tunable number? or an IO input? 
+        io.setCompliantLeftVelocity(compliantMotorLeftVelocity.get()); // same as above
+      } else if (compliantMotorLeftCurrent.get() != 0) {
+        io.setCompliantLeftTorqueCurrent(compliantMotorLeftCurrent.get()); // FIXME: Why doesnt this method work here
       }
-    }
 
     // Log how long this subsystem takes to execute its periodic method.
     // This is useful for debugging performance issues.

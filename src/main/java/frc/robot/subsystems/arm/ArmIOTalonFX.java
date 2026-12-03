@@ -1,4 +1,6 @@
 package frc.robot.subsystems.arm;
+
+import static frc.robot.subsystems.arm.ArmConstants.*;
 import static frc.robot.subsystems.arm.ArmConstants.COMPLIANT_LEFT_KD;
 import static frc.robot.subsystems.arm.ArmConstants.COMPLIANT_LEFT_KI;
 import static frc.robot.subsystems.arm.ArmConstants.COMPLIANT_LEFT_KP;
@@ -144,29 +146,32 @@ public class ArmIOTalonFX implements ArmIO {
     private final LoggedTunableNumber pivotKaExpo =
         new LoggedTunableNumber("Arm/Pivot/kG", PIVOT_KA_EXPO);
 
-    private StatusSignal<AngularVelocity> compliantMotorLeftVelocity;
-    private StatusSignal<AngularVelocity> compliantMotorRightVelocity;
-    private StatusSignal<AngularVelocity> rollerMotorVelocity;
+    private StatusSignal<AngularVelocity> compliantMotorLeftVelocityStatusSignal;
+    private StatusSignal<AngularVelocity> compliantMotorRightVelocityStatusSignal;
+    private StatusSignal<AngularVelocity> rollerMotorVelocityStatusSignal;
 
-    private StatusSignal<Current> compliantMotorLeftStatorCurrent;
-    private StatusSignal<Current> compliantMotorRightStatorCurrent;
-    private StatusSignal<Current> rollerMotorStatorCurrent;
+    private StatusSignal<Current> compliantMotorLeftStatorCurrentStatusSignal;
+    private StatusSignal<Current> compliantMotorRightStatorCurrentStatusSignal;
+    private StatusSignal<Current> rollerMotorStatorCurrentStatusSignal;
 
-    private StatusSignal<Temperature> compliantMotorLeftTemp;
-    private StatusSignal<Temperature> compliantMotorRightTemp;
-    private StatusSignal<Temperature> rollerMotorTemp;
-    private StatusSignal<Temperature> wristMotorTemp;
-    private StatusSignal<Temperature> pivotMotorTemp;
+    private StatusSignal<Temperature> compliantMotorLeftTemperatureStatusSignal;
+    private StatusSignal<Temperature> compliantMotorRightTemperatureStatusSignal;
+    private StatusSignal<Temperature> rollerMotorTemperatureStatusSignal;
+    private StatusSignal<Temperature> wristMotorTemperatureStatusSignal;
+    private StatusSignal<Temperature> pivotMotorTemperatureStatusSignal;
 
-    private StatusSignal<Current> compliantMotorLeftSupplyCurrent;
-    private StatusSignal<Current> compliantMotorRightSupplyCurrent;
-    private StatusSignal<Current> rollerMotorSupplyCurrent;
+    private StatusSignal<Current> compliantMotorLeftSupplyCurrentStatusSignal;
+    private StatusSignal<Current> compliantMotorRightSupplyCurrentStatusSignal;
+    private StatusSignal<Current> rollerMotorSupplyCurrentStatusSignal;
 
-    private StatusSignal<Voltage> wristMotorVoltage;
-    private StatusSignal<Voltage> pivotMotorVoltage;
+    private StatusSignal<Current> compliantMotorLeftTorqueCurrentStatusSignal;
+    private StatusSignal<Current> compliantMotorRightTorqueCurrentStatusSignal;
 
-    private StatusSignal<Angle> pivotMotorAngle;
-    private StatusSignal<Angle> wristMotorAngle;
+    private StatusSignal<Voltage> wristMotorVoltageStatusSignal;
+    private StatusSignal<Voltage> pivotMotorVoltageStatusSignal;
+
+    private StatusSignal<Angle> pivotMotorAngleStatusSignal;
+    private StatusSignal<Angle> wristMotorAngleStatusSignal;
 
 
 public ArmIOTalonFX() {
@@ -191,6 +196,30 @@ public ArmIOTalonFX() {
     compliantRightVelocityRequest = new VelocityTorqueCurrentFOC(0.0);
     rollerVelocityRequest = new VelocityTorqueCurrentFOC(0.0);
 
+    // assign compliant left status signals
+    compliantMotorLeftSupplyCurrentStatusSignal = compliantLeft.getSupplyCurrent();
+    compliantMotorLeftStatorCurrentStatusSignal = compliantLeft.getStatorCurrent();
+    compliantMotorLeftVelocityStatusSignal = compliantLeft.getVelocity();
+    compliantMotorLeftTemperatureStatusSignal = compliantLeft.getDeviceTemp();
+    compliantMotorLeftTorqueCurrentStatusSignal = compliantLeft.getTorqueCurrent();
+
+    // assign compliant right status signals
+    compliantMotorRightSupplyCurrentStatusSignal = compliantRight.getSupplyCurrent();
+    compliantMotorRightStatorCurrentStatusSignal = compliantRight.getStatorCurrent();
+    compliantMotorRightVelocityStatusSignal = compliantRight.getVelocity();
+    compliantMotorRightTemperatureStatusSignal = compliantRight.getDeviceTemp();
+    compliantMotorRightTorqueCurrentStatusSignal = compliantRight.getTorqueCurrent();
+
+    Phoenix6Util.registerSignals(
+        true, 
+        // compliant left
+        compliantMotorLeftSupplyCurrentStatusSignal,
+    compliantMotorLeftStatorCurrentStatusSignal,
+    compliantMotorLeftVelocityStatusSignal,
+    compliantMotorLeftTemperatureStatusSignal = compliantLeft.getDeviceTemp();
+    compliantMotorLeftTorqueCurrentStatusSignal = compliantLeft.getTorqueCurrent();
+
+        );
 
     funnelMotorVelocity = funnelMotor.getVelocity();
     indexerMotorVelocity = indexerMotor.getVelocity();
