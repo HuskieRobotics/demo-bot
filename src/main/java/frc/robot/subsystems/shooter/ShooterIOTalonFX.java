@@ -5,6 +5,8 @@ import static frc.robot.subsystems.shooter.ShooterConstants.*;
 import com.ctre.phoenix6.BaseStatusSignal;
 import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusSignal;
+import com.ctre.phoenix6.configs.Slot0Configs;
+import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.PositionVoltage;
 import com.ctre.phoenix6.controls.TorqueCurrentFOC;
 import com.ctre.phoenix6.controls.VelocityTorqueCurrentFOC;
@@ -23,8 +25,10 @@ import edu.wpi.first.wpilibj.Alert.AlertType;
 import frc.lib.team3061.sim.ArmSystemSim;
 import frc.lib.team3061.sim.FlywheelSystemSim;
 import frc.lib.team254.Phoenix6Util;
+import frc.lib.team3015.subsystem.FaultReporter;
 import frc.lib.team3061.RobotConfig;
 import frc.lib.team6328.util.LoggedTunableNumber;
+import frc.robot.Constants;
 
 public class ShooterIOTalonFX implements ShooterIO {
 
@@ -134,9 +138,9 @@ public class ShooterIOTalonFX implements ShooterIO {
         hoodPositionStatusSignal
         );
 
-    //config motors
-    //configFlywheel(flywheel, "flywheel", flywheelConfigAlert);
-    //configHood(hood, "hood", hoodConfigAlert);
+    //configure all motors
+    configFlywheel(flywheel, "flywheel", flywheelConfigAlert);
+    configHood(hood, "hood", hoodConfigAlert);
 
     //initialize simulation models
 
@@ -189,6 +193,121 @@ public class ShooterIOTalonFX implements ShooterIO {
         inputs.flywheelTorqueCurrent = flywheelTorqueCurrentStatusSignal.getValueAsDouble();
         inputs.flywheelVelocity = flywheelVelocityStatusSignal.getValueAsDouble();
         inputs.flywheelReferenceVelocity = flywheelReferenceVelocityRPS;
-        inputs.flywheelClosedLoopReferenceVelocity = flywheelReferenceVelocityRPS;
+
+        //update hood inputs
+        inputs.hoodStatorCurrent = hoodStatorCurrentStatusSignal.getValueAsDouble();
+        inputs.hoodSupplyCurrent = hoodSupplyCurrentStatusSignal.getValueAsDouble();
+        inputs.hoodTemperature = hoodTemperatureStatusSignal.getValueAsDouble();
+        inputs.hoodVoltage = hoodVoltageStatusSignal.getValueAsDouble();
+        inputs.hoodPosition = hoodPositionStatusSignal.getValueAsDouble();
+        inputs.hoodReferencePosition = this.hoodReferencePositionRot;
+
+        if (Constants.TUNING_MODE) {
+            //flywheel
+            inputs.flywheelClosedLoopReferenceVelocity = 
+                flywheel.getClosedLoopReference().getValue();
+            inputs.flywheelClosedLoopReferenceError = 
+                flywheel.getClosedLoopError().getValue();
+            
+            //hood
+            inputs.hoodClosedLoopReferencePosition = hood.getClosedLoopReference().getValue();
+            inputs.hoodClosedLoopReferenceError = hood.getClosedLoopError().getValue();
+        }
+
+        LoggedTunableNumber.ifChanged(
+            hashCode(),
+            pid -> {
+                Slot0Configs config = new Slot0Configs();
+                flywheel.getConfigurator().refresh(config);
+                config.kP = pid[0];
+                config.kI = pid[1];
+                config.kD = pid[2];
+                config.kS = pid[3];
+                config.kV = pid[4];
+                config.kA = pid[5];
+                flywheel.getConfigurator().apply(config);
+            },
+            flywheelKP,
+            flywheelKD,
+            flywheelKD,
+            flywheelKS,
+            flywheelKV,
+            flywheelKA);
+
+        LoggedTunableNumber.ifChanged(
+            hashCode(),
+            pid -> {
+                Slot0Configs config = new Slot0Configs();
+                hood.getConfigurator().refresh(config);
+                config.kP = pid[0];
+                config.kI = pid[1];
+                config.kD = pid[2];
+
+                hood.getConfigurator().apply(config);
+            },
+            hoodKP,
+            hoodKI,
+            hoodKD);
+            
+            
+        if (Constants.getMode() == Constants.Mode.SIM){
+            flywheelSim.updateSim();
+            hoodSim.updateSim();
+        }
+    }
+
+    @Override
+    public void setFlywheelVelocity(double velocityRPS){
+        flywheel.setControl(flywheelVelocityRequest.withVelocity(velocityRPS));
+        
+        this.flywheelReferenceVelocityRPS = velocityRPS;
+    }
+
+    @Override
+    public void setFlywheelCurrent(double amps) {
+        flywheel.setControl(flywheelCurrentRequest.withOutput(amps));
+    }
+
+    @Override
+    public void setHoodPosition(double positionRot) {
+        hood.setControl(hoodPositionRequest.withPosition(positionRot));
+        this.hoodReferencePositionRot = positionRot;
+    }
+
+    @Override
+    public void setHoodVoltage(double voltage){
+        hood.setControl(hoodVoltageRequest.withOutput(voltage));
+    }
+
+    private void configFlywheel(TalonFX flywheel, String motorName, Alert configAlert) {
+
+        TalonFXConfiguration flywheelConfig = new TalonFXConfiguration();
+
+        flywheelConfig.Slot0.kP = flywheelKP.get();
+        flywheelConfig.Slot0.kI = flywheelKI.get();
+        flywheelConfig.Slot0.kD = flywheelKD.get();
+        flywheelConfig.Slot0.kS = flywheelKS.get();
+        flywheelConfig.Slot0.kV = flywheelKV.get();
+        flywheelConfig.Slot0.kA = flywheelKA.get();
+
+        flywheelConfig.Feedback.SensorToMechanismRatio = FLYWHEEL_GEAR_RATIO;
+
+        Phoenix6Util.applyAndCheckConfiguration(flywheel,flywheelConfig, configAlert);
+
+        FaultReporter.getInstance().registerHardware("Shooter", motorName, flywheel);
+    }
+
+    private void configHood(TalonFX hood, String motorName, Alert configAlert) {
+        TalonFXConfiguration hoodConfig = new TalonFXConfiguration();
+
+        hoodConfig.Slot0.kP = hoodKP.get();
+        hoodConfig.Slot0.kI = hoodKI.get();
+        hoodConfig.Slot0.kD = hoodKD.get();
+
+        hoodConfig.Feedback.SensorToMechanismRatio = HOOD_GEAR_RATIO;
+
+        Phoenix6Util.applyAndCheckConfiguration(hood, hoodConfig, configAlert);
+
+        FaultReporter.getInstance().registerHardware("Shooter", motorName, hood);
     }
 }
