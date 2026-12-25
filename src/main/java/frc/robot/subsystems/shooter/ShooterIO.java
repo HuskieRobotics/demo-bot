@@ -27,6 +27,17 @@ public interface ShooterIO {
     double hoodReferencePosition = 0.0;
     double hoodClosedLoopReferencePosition = 0.0;
     double hoodClosedLoopReferenceError = 0.0;
+
+    // kicker
+    boolean kickerConnected = false;
+    double kickerStatorCurrent = 0.0;
+    double kickerSupplyCurrent = 0.0;
+    double kickerTemperature = 0.0;
+    double kickerTorqueCurrent = 0.0;
+    double kickerVelocity = 0.0;
+    double kickerReferenceVelocity = 0.0;
+    double kickerClosedLoopReferenceVelocity = 0.0;
+    double kickerClosedLoopReferenceError = 0.0;
   }
 
   public default void updateInputs(ShooterIOInputs inputs) {}
@@ -41,5 +52,8 @@ public interface ShooterIO {
 
   public default void setHoodVoltage(double voltage) {}
 
-  public default void zeroHoodPosition() {} // FIXME: determine what behavior this method has
+  // kicker IO methods
+  public default void setKickerVelocity(double velocityRPS) {}
+
+  public default void setKickerCurrent(double amps) {}
 }
