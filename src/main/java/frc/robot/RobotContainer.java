@@ -40,6 +40,8 @@ import frc.robot.configs.VisionTestPlatformConfig;
 import frc.robot.configs.XRPRobotConfig;
 import frc.robot.operator_interface.OISelector;
 import frc.robot.operator_interface.OperatorInterface;
+import frc.robot.subsystems.shooter.Shooter;
+import frc.robot.subsystems.shooter.ShooterIO;
 import frc.robot.visualizations.RobotVisualization;
 import java.util.Optional;
 import org.littletonrobotics.junction.networktables.LoggedNetworkNumber;
@@ -57,6 +59,7 @@ public class RobotContainer {
   private DifferentialDrivetrain differentialDrivetrain;
   private Alliance lastAlliance = Field2d.getInstance().getAlliance();
   private Vision vision;
+  private Shooter shooter;
   private RobotVisualization visualization;
 
   private final LoggedNetworkNumber endgameAlert1 =
@@ -133,6 +136,7 @@ public class RobotContainer {
       vision = new Vision(visionIOs);
 
       // FIXME: initialize other subsystems
+      shooter = new Shooter(new ShooterIO() {});
       visualization = new RobotVisualization();
     }
 
@@ -199,6 +203,7 @@ public class RobotContainer {
     vision = new Vision(visionIOs);
 
     // FIXME: initialize other subsystems
+    shooter = new Shooter(new ShooterIO() {});
     visualization = new RobotVisualization();
   }
 
@@ -214,6 +219,7 @@ public class RobotContainer {
     vision = new Vision(visionIOs);
 
     // FIXME: initialize other subsystems
+    shooter = new Shooter(new ShooterIO() {});
     visualization = new RobotVisualization();
   }
 
@@ -233,6 +239,7 @@ public class RobotContainer {
     vision = new Vision(visionIOs);
 
     // FIXME: initialize other subsystems
+    shooter = new Shooter(new ShooterIO() {});
     visualization = new RobotVisualization();
   }
 
@@ -249,6 +256,7 @@ public class RobotContainer {
     vision = new Vision(new VisionIO[] {});
 
     // FIXME: initialize other subsystems
+    shooter = new Shooter(new ShooterIO() {});
     visualization = new RobotVisualization();
   }
 
@@ -266,6 +274,7 @@ public class RobotContainer {
     vision = new Vision(visionIOs);
 
     // FIXME: initialize other subsystems
+    shooter = new Shooter(new ShooterIO() {});
     visualization = new RobotVisualization();
   }
 
@@ -282,6 +291,7 @@ public class RobotContainer {
     vision = new Vision(visionIOs);
 
     // FIXME: initialize other subsystems
+    shooter = new Shooter(new ShooterIO() {});
     visualization = new RobotVisualization();
   }
 

@@ -5,16 +5,22 @@ import static frc.robot.subsystems.shooter.ShooterConstants.*;
 
 import com.ctre.phoenix6.SignalLogger;
 import edu.wpi.first.math.filter.Debouncer;
+import edu.wpi.first.math.util.Units;
+import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
-import frc.lib.team254.CurrentSpikeDetector;
+import frc.lib.team3015.subsystem.FaultReporter;
+import frc.lib.team3061.util.MathUtils;
 import frc.lib.team3061.util.SysIdRoutineChooser;
+import frc.lib.team6328.util.LoggedTracer;
 import frc.lib.team6328.util.LoggedTunableNumber;
+import org.littletonrobotics.junction.Logger;
 
 public class Shooter extends SubsystemBase {
   private ShooterIO io;
 
-  private final ShooterIOInputsAutologged inputs = new ShooterIOInputsAutologged();
+  private final ShooterIOInputsAutoLogged inputs = new ShooterIOInputsAutoLogged();
 
   private boolean systemTestRunning = false;
 
@@ -39,9 +45,6 @@ public class Shooter extends SubsystemBase {
   private final Debouncer hoodAtSetpointDebouncer = new Debouncer(0.1);
   private final Debouncer kickerAtSetpointDebouncer = new Debouncer(0.1);
 
-  private CurrentSpikeDetector hoodJamDetector =
-      new CurrentSpikeDetector(HOOD_CURRENT_THRESHOLD_AMPS, HOOD_CURRENT_TIME_THRESHOLD_SECONDS);
-
   private final SysIdRoutine flywheelIdRoutine =
       new SysIdRoutine(
           new SysIdRoutine.Config(
@@ -64,9 +67,7 @@ public class Shooter extends SubsystemBase {
               // Log state with SignalLogger class
               state -> SignalLogger.writeString("SysIdTranslationCurrent_State", state.toString())),
           new SysIdRoutine.Mechanism(
-              output -> io.setFlywheelCurrent(output.in(Volts)),
-              null,
-              this)); // treat volts as amps
+              output -> io.setKickerCurrent(output.in(Volts)), null, this)); // treat volts as amps
 
   private final SysIdRoutine hoodIdRoutine =
       new SysIdRoutine(
@@ -86,5 +87,163 @@ public class Shooter extends SubsystemBase {
     SysIdRoutineChooser.getInstance().addOption("Flywheel Current", flywheelIdRoutine);
     SysIdRoutineChooser.getInstance().addOption("Hood Voltage", hoodIdRoutine);
     SysIdRoutineChooser.getInstance().addOption("Kicker Current", kickerIdRoutine);
+  }
+
+  @Override
+  public void periodic() {
+    io.updateInputs(inputs);
+
+    Logger.processInputs(SUBSYSTEM_NAME, inputs);
+
+    if (testingMode.get() == 1) {
+      // Flywheel
+      if (flywheelVelocity.get() != 0) {
+        io.setFlywheelVelocity(flywheelVelocity.get());
+      } else if (flywheelCurrent.get() != 0) {
+        io.setFlywheelCurrent(flywheelCurrent.get());
+      }
+
+      // Kicker
+      if (kickerVelocity.get() != 0) {
+        io.setKickerVelocity(kickerVelocity.get());
+      } else if (kickerCurrent.get() != 0) {
+        io.setKickerCurrent(kickerCurrent.get());
+      }
+
+      // Hood
+      if (hoodPosition.get() != 0) {
+        io.setHoodPosition(Units.degreesToRotations(hoodPosition.get()));
+      } else if (hoodVoltage.get() != 0) {
+        io.setHoodVoltage(hoodVoltage.get());
+      }
+    }
+
+    LoggedTracer.record("Shooter");
+  }
+
+  public boolean isSystemTestRunning() {
+    return this.systemTestRunning;
+  }
+
+  public Command getShooterSystemCheckCommand() {
+    return Commands.sequence(
+            Commands.runOnce(() -> this.systemTestRunning = true),
+            getTestVelocityCommand(),
+            getTestPositionCommand())
+        .finallyDo(
+            () -> {
+              stop();
+              systemTestRunning = false;
+            });
+  }
+
+  public Command getTestVelocityCommand() {
+    return Commands.sequence(
+        Commands.runOnce(() -> io.setFlywheelVelocity(FLYWHEEL_VELOCITY_SETPOINT_1_RPS), this),
+        Commands.runOnce(() -> io.setKickerVelocity(KICKER_VELOCITY_SETPOINT_1_RPS), this),
+        Commands.waitSeconds(COMMAND_WAIT_TIME_SECONDS),
+        Commands.runOnce(
+            () -> checkVelocity(FLYWHEEL_VELOCITY_SETPOINT_1_RPS, KICKER_VELOCITY_SETPOINT_1_RPS),
+            this),
+        Commands.runOnce(() -> io.setFlywheelVelocity(FLYWHEEL_VELOCITY_SETPOINT_2_RPS), this),
+        Commands.runOnce(() -> io.setKickerVelocity(KICKER_VELOCITY_SETPOINT_2_RPS), this),
+        Commands.waitSeconds(COMMAND_WAIT_TIME_SECONDS),
+        Commands.runOnce(
+            () -> checkVelocity(FLYWHEEL_VELOCITY_SETPOINT_2_RPS, KICKER_VELOCITY_SETPOINT_2_RPS),
+            this),
+        Commands.runOnce(() -> io.setFlywheelVelocity(FLYWHEEL_VELOCITY_SETPOINT_3_RPS), this),
+        Commands.runOnce(() -> io.setKickerVelocity(KICKER_VELOCITY_SETPOINT_3_RPS), this),
+        Commands.waitSeconds(COMMAND_WAIT_TIME_SECONDS),
+        Commands.runOnce(
+            () -> checkVelocity(FLYWHEEL_VELOCITY_SETPOINT_3_RPS, KICKER_VELOCITY_SETPOINT_3_RPS),
+            this));
+  }
+
+  public Command getTestPositionCommand() {
+    return Commands.sequence(
+        Commands.runOnce(
+            () -> io.setHoodPosition(Units.degreesToRotations(HOOD_SETPOINT_1_DEGREES)), this),
+        Commands.waitSeconds(COMMAND_WAIT_TIME_SECONDS),
+        Commands.runOnce(() -> checkPosition(HOOD_SETPOINT_1_DEGREES), this),
+        Commands.runOnce(
+            () -> io.setHoodPosition(Units.degreesToRotations(HOOD_SETPOINT_2_DEGREES)), this),
+        Commands.waitSeconds(COMMAND_WAIT_TIME_SECONDS),
+        Commands.runOnce(() -> checkPosition(HOOD_SETPOINT_2_DEGREES), this),
+        Commands.runOnce(
+            () -> io.setHoodPosition(Units.degreesToRotations(HOOD_SETPOINT_3_DEGREES)), this),
+        Commands.waitSeconds(COMMAND_WAIT_TIME_SECONDS),
+        Commands.runOnce(() -> checkPosition(HOOD_SETPOINT_3_DEGREES), this));
+  }
+
+  public void checkVelocity(double flywheelTargetRPS, double kickerTargetRPS) {
+    if (!MathUtils.isNear(inputs.flywheelVelocity, flywheelTargetRPS, VELOCITY_TOLERANCE_RPS)) {
+      FaultReporter.getInstance()
+          .addFault(
+              SUBSYSTEM_NAME,
+              "flywheel is out of tolerance, should be "
+                  + flywheelTargetRPS
+                  + " RPS but is "
+                  + inputs.flywheelVelocity
+                  + " RPS");
+    }
+    if (!MathUtils.isNear(inputs.kickerVelocity, kickerTargetRPS, VELOCITY_TOLERANCE_RPS)) {
+      FaultReporter.getInstance()
+          .addFault(
+              SUBSYSTEM_NAME,
+              "kicker is out of tolerance, should be "
+                  + kickerTargetRPS
+                  + " RPS but is "
+                  + inputs.kickerVelocity
+                  + " RPS");
+    }
+  }
+
+  public void checkPosition(double hoodTargetDegrees) {
+    if (!MathUtils.isNear(
+        inputs.hoodPosition,
+        Units.degreesToRotations(hoodTargetDegrees),
+        HOOD_TOLERANCE_ANGLE_ROT)) {
+      FaultReporter.getInstance()
+          .addFault(
+              SUBSYSTEM_NAME,
+              "Hood position is out of tolerance, should be "
+                  + hoodTargetDegrees
+                  + " but is "
+                  + Units.rotationsToDegrees(inputs.hoodPosition));
+    }
+  }
+
+  public void setFlywheelVelocity(double velocityRPS) {
+    io.setFlywheelVelocity(velocityRPS);
+  }
+
+  public void setKickerVelocity(double velocityRPS) {
+    io.setKickerVelocity(velocityRPS);
+  }
+
+  public void setHoodPosition(double positionRot) {
+    io.setHoodPosition(positionRot);
+  }
+
+  public void setHoodVoltage(double voltage) {
+    io.setHoodVoltage(voltage);
+  }
+
+  public void stop() {
+    io.setFlywheelVelocity(0);
+    io.setKickerVelocity(0);
+    io.setHoodVoltage(0);
+  }
+
+  public double getFlywheelVelocityRPS() {
+    return inputs.flywheelVelocity;
+  }
+
+  public double getKickerVelocityRPS() {
+    return inputs.kickerVelocity;
+  }
+
+  public double getHoodPositionRot() {
+    return inputs.hoodPosition;
   }
 }

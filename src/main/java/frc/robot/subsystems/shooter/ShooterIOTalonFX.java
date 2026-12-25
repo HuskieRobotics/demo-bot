@@ -183,7 +183,7 @@ public class ShooterIOTalonFX implements ShooterIO {
 
     // configure all motors
     configFlywheel(flywheel, "flywheel", flywheelConfigAlert);
-    configHood(hood, false, "hood", hoodConfigAlert);
+    configHood(hood, HOOD_INVERTED, "hood", hoodConfigAlert);
     configKicker(kicker, "kicker", kickerConfigAlert);
 
     // initialize simulation models
@@ -385,6 +385,13 @@ public class ShooterIOTalonFX implements ShooterIO {
 
     Phoenix6Util.applyAndCheckConfiguration(flywheel, flywheelConfig, configAlert);
 
+    flywheelConfig.TorqueCurrent.PeakForwardTorqueCurrent = FLYWHEEL_PEAK_CURRENT_LIMIT;
+    flywheelConfig.TorqueCurrent.PeakReverseTorqueCurrent = -FLYWHEEL_PEAK_CURRENT_LIMIT;
+    flywheelConfig.CurrentLimits.StatorCurrentLimit = FLYWHEEL_PEAK_CURRENT_LIMIT;
+    flywheelConfig.CurrentLimits.StatorCurrentLimitEnable = true;
+    flywheelConfig.CurrentLimits.SupplyCurrentLimit = FLYWHEEL_SUPPLY_CURRENT_LIMIT;
+    flywheelConfig.CurrentLimits.SupplyCurrentLimitEnable = true;
+
     FaultReporter.getInstance().registerHardware("Shooter", motorName, flywheel);
   }
 
@@ -410,6 +417,13 @@ public class ShooterIOTalonFX implements ShooterIO {
 
     Phoenix6Util.applyAndCheckConfiguration(hood, hoodConfig, configAlert);
 
+    hoodConfig.CurrentLimits.StatorCurrentLimit = HOOD_PEAK_CURRENT_LIMIT;
+    hoodConfig.CurrentLimits.StatorCurrentLimitEnable = true;
+    hoodConfig.CurrentLimits.SupplyCurrentLimit = HOOD_PEAK_CURRENT_LIMIT;
+    hoodConfig.CurrentLimits.SupplyCurrentLowerLimit = HOOD_CONTINUOUS_CURRENT_LIMIT;
+    hoodConfig.CurrentLimits.SupplyCurrentLowerTime = HOOD_PEAK_CURRENT_DURATION;
+    hoodConfig.CurrentLimits.SupplyCurrentLimitEnable = true;
+
     hood.setPosition(HOOD_STARTING_ANGLE_ROT);
 
     FaultReporter.getInstance().registerHardware("Shooter", motorName, hood);
@@ -428,6 +442,13 @@ public class ShooterIOTalonFX implements ShooterIO {
     kickerConfig.Feedback.SensorToMechanismRatio = KICKER_GEAR_RATIO;
 
     Phoenix6Util.applyAndCheckConfiguration(kicker, kickerConfig, configAlert);
+
+    kickerConfig.TorqueCurrent.PeakForwardTorqueCurrent = KICKER_PEAK_CURRENT_LIMIT;
+    kickerConfig.TorqueCurrent.PeakReverseTorqueCurrent = -KICKER_PEAK_CURRENT_LIMIT;
+    kickerConfig.CurrentLimits.StatorCurrentLimit = KICKER_PEAK_CURRENT_LIMIT;
+    kickerConfig.CurrentLimits.StatorCurrentLimitEnable = true;
+    kickerConfig.CurrentLimits.SupplyCurrentLimit = KICKER_SUPPLY_CURRENT_LIMIT;
+    kickerConfig.CurrentLimits.SupplyCurrentLimitEnable = true;
 
     FaultReporter.getInstance().registerHardware("Shooter", motorName, kicker);
   }
